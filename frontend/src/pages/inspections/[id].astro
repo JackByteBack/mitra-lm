@@ -1,0 +1,197 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Inspection">
+  <section class="section">
+    <div class="container" id="page-content">
+      <div style="color:var(--mute);font-size:14px;">Loading inspection...</div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  const API = "http://localhost:8000/api/v1";
+
+  function getIdFromPath() {
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    // /inspections/123 → last part is the id
+    return parts[parts.length - 1];
+  }
+
+  async function loadInspection() {
+    const id = getIdFromPath();
+    if (!id || isNaN(Number(id))) {
+      document.getElementById("page-content")!.innerHTML = '<div style="color:var(--error);">Invalid inspection ID</div>';
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API}/inspections/${id}`);
+      const insp = await res.json();
+
+      const statusClass = insp.status === "COMPLIANT" ? "badge-compliant"
+        : insp.status === "MANUAL_REVIEW" ? "badge-review"
+        : insp.status === "POTENTIAL_NON_COMPLIANCE" ? "badge-violation"
+        : "badge-pending";
+
+      document.title = `Inspection #${id} | MITRA-LM`;
+
+      document.getElementById("page-content")!.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-xl);">
+          <div>
+            <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-xs);">Inspection</span>
+            <h1 class="heading-lg">Inspection #${id}</h1>
+            <div style="color:var(--mute);font-size:13px;margin-top:4px;">
+              ${insp.ruleset_version || 'ruleset-v1.0'} · ${insp.model_version || 'paddleocr-v1'}
+            </div>
+          </div>
+          <span class="badge ${statusClass}">${insp.status.replace(/_/g, ' ')}</span>
+        </div>
+
+        <div class="card" style="margin-bottom:var(--sp-lg);">
+          <h3 class="label-sm" style="margin-bottom:var(--sp-md);">Package Images</h3>
+          <div class="grid-3" id="images-grid">
+            <div style="color:var(--mute);font-size:14px;">Loading images...</div>
+          </div>
+        </div>
+
+        <div id="analyze-section" style="display:none;margin-bottom:var(--sp-lg);">
+          <button class="btn-primary" id="analyze-btn" style="width:100%;height:52px;font-size:16px;">
+            Run AI Analysis Pipeline
+          </button>
+        </div>
+
+        <div id="results-section" style="display:none;">
+          <div class="grid-4" style="margin-bottom:var(--sp-lg);">
+            <div class="card" style="text-align:center;">
+              <div style="font-size:32px;font-weight:600;color:var(--ink);" id="res-total">0</div>
+              <div style="font-size:13px;color:var(--mute);margin-top:4px;">Rules Checked</div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-size:32px;font-weight:600;color:#10b981;" id="res-compliant">0</div>
+              <div style="font-size:13px;color:var(--mute);margin-top:4px;">Compliant</div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-size:32px;font-weight:600;color:var(--warning);" id="res-review">0</div>
+              <div style="font-size:13px;color:var(--mute);margin-top:4px;">Manual Review</div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-size:32px;font-weight:600;color:var(--error);" id="res-violation">0</div>
+              <div style="font-size:13px;color:var(--mute);margin-top:4px;">Non-Compliance</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:var(--sp-lg);">
+            <h3 class="label-sm" style="margin-bottom:var(--sp-md);">Findings</h3>
+            <div id="findings-list"></div>
+          </div>
+
+          <a href="/inspections" class="btn-secondary" style="width:100%;text-align:center;display:flex;justify-content:center;">
+            ← Back to Inspections
+          </a>
+        </div>
+      `;
+
+      loadImages(id);
+      document.getElementById("analyze-btn")?.addEventListener("click", () => runAnalysis(id));
+    } catch (e) {
+      document.getElementById("page-content")!.innerHTML = '<div style="color:var(--error);">Failed to load inspection. Backend may be offline.</div>';
+    }
+  }
+
+  async function loadImages(id: string) {
+    try {
+      const res = await fetch(`${API}/inspections/${id}/images`);
+      const images = await res.json();
+
+      const grid = document.getElementById("images-grid")!;
+      if (images.length === 0) {
+        grid.innerHTML = '<div style="color:var(--mute);font-size:14px;padding:var(--sp-lg);">No images uploaded yet.</div>';
+        return;
+      }
+
+      grid.innerHTML = images.map((img: any) => {
+        const label = img.is_front ? "Front" : img.is_back ? "Back" : "Side";
+        const quality = img.quality_score != null ? `${(img.quality_score * 100).toFixed(0)}%` : "N/A";
+        return `
+          <div class="card-sm" style="overflow:hidden;">
+            <div style="height:200px;background:var(--hairline-soft);display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;">
+              ${label} View
+            </div>
+            <div style="padding:var(--sp-sm);font-size:13px;color:var(--mute);">
+              Quality: <span style="color:var(--ink);">${quality}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("analyze-section")!.style.display = "block";
+    } catch (e) {
+      document.getElementById("images-grid")!.innerHTML = '<div style="color:var(--mute);font-size:14px;">Error loading images.</div>';
+    }
+  }
+
+  async function runAnalysis(id: string) {
+    const btn = document.getElementById("analyze-btn") as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = "Analyzing...";
+
+    try {
+      const res = await fetch(`${API}/inspections/${id}/analyze`, { method: "POST" });
+      const result = await res.json();
+
+      document.getElementById("analyze-section")!.style.display = "none";
+      document.getElementById("results-section")!.style.display = "block";
+
+      document.getElementById("res-total")!.textContent = String(result.total_rules_checked);
+      document.getElementById("res-compliant")!.textContent = String(result.compliant);
+      document.getElementById("res-review")!.textContent = String(result.manual_review);
+      document.getElementById("res-violation")!.textContent = String(result.non_compliant);
+
+      const findingsList = document.getElementById("findings-list")!;
+      findingsList.innerHTML = result.findings.map((f: any) => {
+        const borderClass = f.status === "COMPLIANT" ? "finding-border-green"
+          : f.status === "MANUAL_REVIEW" ? "finding-border-yellow"
+          : f.status === "POTENTIAL_NON_COMPLIANCE" ? "finding-border-red"
+          : "finding-border-gray";
+        const dotClass = f.status === "COMPLIANT" ? "dot-green"
+          : f.status === "MANUAL_REVIEW" ? "dot-yellow"
+          : f.status === "POTENTIAL_NON_COMPLIANCE" ? "dot-red"
+          : "dot-gray";
+        return `
+          <div class="finding-row ${borderClass}" style="margin-bottom:8px;">
+            <div class="dot ${dotClass}" style="margin-top:6px;flex-shrink:0;"></div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <span style="font-family:var(--font-mono);font-size:13px;color:var(--mute);">${f.rule_id}</span>
+                  <span style="font-size:14px;font-weight:500;margin-left:8px;">${f.field}</span>
+                </div>
+                <span style="font-size:12px;color:var(--faint);">${(f.confidence * 100).toFixed(0)}%</span>
+              </div>
+              <p style="font-size:13px;color:var(--body);margin-top:4px;">${f.reason}</p>
+              ${f.detected_value ? `<p style="font-family:var(--font-mono);font-size:12px;color:var(--faint);margin-top:2px;">Value: ${f.detected_value}</p>` : ''}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Update status
+      const statusBadge = document.querySelector(".badge") as HTMLElement;
+      if (statusBadge) {
+        const sc = result.overall_status === "COMPLIANT" ? "badge-compliant"
+          : result.overall_status === "MANUAL_REVIEW" ? "badge-review" : "badge-violation";
+        statusBadge.className = `badge ${sc}`;
+        statusBadge.textContent = result.overall_status.replace(/_/g, " ");
+      }
+    } catch (e) {
+      alert("Analysis failed");
+      btn.disabled = false;
+      btn.textContent = "Run AI Analysis Pipeline";
+    }
+  }
+
+  loadInspection();
+</script>

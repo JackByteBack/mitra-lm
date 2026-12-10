@@ -1,0 +1,171 @@
+---
+export const prerender = false;
+import Layout from '../../../layouts/Layout.astro';
+---
+
+<Layout title="Findings">
+  <section class="section">
+    <div class="container">
+      <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-sm);" id="page-subtitle">Inspection</span>
+      <h1 class="heading-lg" style="margin-bottom:var(--sp-xl);">Findings & Evidence</h1>
+
+      <div style="display:grid;grid-template-columns:340px 1fr;gap:var(--sp-lg);align-items:start;" id="main-grid">
+        <div>
+          <h3 class="mono-eyebrow" style="margin-bottom:var(--sp-sm);">All Findings</h3>
+          <div id="findings-list" style="display:flex;flex-direction:column;gap:6px;">
+            <div style="color:var(--mute);font-size:14px;">Loading findings...</div>
+          </div>
+        </div>
+
+        <div id="evidence-panel" class="card" style="min-height:400px;">
+          <div style="color:var(--mute);font-size:14px;text-align:center;padding:var(--sp-3xl);">
+            Select a finding to view evidence
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  const API = "http://localhost:8000/api/v1";
+
+  function getInspectionId() {
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    // /inspections/123/findings → parts = ['inspections', '123', 'findings']
+    const idx = parts.indexOf("inspections");
+    return idx >= 0 ? parts[idx + 1] : null;
+  }
+
+  async function loadFindings() {
+    const id = getInspectionId();
+    if (!id) {
+      document.getElementById("findings-list")!.innerHTML = '<div style="color:var(--error);">Invalid inspection ID</div>';
+      return;
+    }
+
+    document.getElementById("page-subtitle")!.textContent = `Inspection #${id}`;
+    document.title = `Findings — Inspection #${id} | MITRA-LM`;
+
+    try {
+      const res = await fetch(`${API}/inspections/${id}/findings`);
+      const findings = await res.json();
+
+      const list = document.getElementById("findings-list")!;
+      if (findings.length === 0) {
+        list.innerHTML = '<div style="color:var(--mute);font-size:14px;">No findings yet.</div>';
+        return;
+      }
+
+      list.innerHTML = findings.map((f: any) => {
+        const borderClass = f.status === "COMPLIANT" ? "finding-border-green"
+          : f.status === "MANUAL_REVIEW" ? "finding-border-yellow"
+          : f.status === "POTENTIAL_NON_COMPLIANCE" ? "finding-border-red"
+          : "finding-border-gray";
+        const dotClass = f.status === "COMPLIANT" ? "dot-green"
+          : f.status === "MANUAL_REVIEW" ? "dot-yellow"
+          : f.status === "POTENTIAL_NON_COMPLIANCE" ? "dot-red"
+          : "dot-gray";
+        return `
+          <button class="finding-row ${borderClass}" data-id="${f.finding_id}" onclick="selectFinding(${f.finding_id})">
+            <div class="dot ${dotClass}" style="margin-top:6px;flex-shrink:0;"></div>
+            <div style="flex:1;text-align:left;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-family:var(--font-mono);font-size:12px;color:var(--mute);">${f.rule_id}</span>
+              </div>
+              <div style="font-size:14px;font-weight:500;margin-top:2px;">${f.field}</div>
+              <div style="font-size:12px;color:var(--faint);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.reason}</div>
+            </div>
+          </button>
+        `;
+      }).join("");
+    } catch (e) {
+      document.getElementById("findings-list")!.innerHTML = '<div style="color:var(--error);font-size:14px;">Error loading findings.</div>';
+    }
+  }
+
+  (window as any).selectFinding = async (findingId: number) => {
+    document.querySelectorAll(".finding-row").forEach(el => el.classList.remove("active"));
+    document.querySelector(`.finding-row[data-id="${findingId}"]`)?.classList.add("active");
+
+    try {
+      const res = await fetch(`${API}/findings/${findingId}/evidence`);
+      const evidence = await res.json();
+
+      const panel = document.getElementById("evidence-panel")!;
+      const statusClass = evidence.status === "COMPLIANT" ? "badge-compliant"
+        : evidence.status === "MANUAL_REVIEW" ? "badge-review"
+        : evidence.status === "POTENTIAL_NON_COMPLIANCE" ? "badge-violation"
+        : "badge-na";
+
+      panel.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-lg);">
+          <div>
+            <h3 class="heading-md">${evidence.field}</h3>
+            <p style="font-size:14px;color:var(--body);margin-top:4px;">${evidence.rule_id} — ${evidence.reason}</p>
+          </div>
+          <span class="badge ${statusClass}">${evidence.status.replace(/_/g, ' ')}</span>
+        </div>
+
+        ${evidence.detection ? `
+          <div class="evidence-box" style="margin-bottom:var(--sp-md);">
+            <h4 class="mono-eyebrow" style="margin-bottom:var(--sp-sm);">OCR Evidence</h4>
+            <div class="evidence-code">
+              <div class="text">"${evidence.detection.text}"</div>
+              <div class="meta" style="margin-top:4px;">Confidence: ${(evidence.detection.confidence * 100).toFixed(1)}%</div>
+            </div>
+            ${evidence.image ? `
+              <div style="margin-top:var(--sp-sm);font-size:13px;color:var(--mute);">
+                Source: <span style="color:var(--ink);">${evidence.image.filename}</span>
+              </div>
+            ` : ''}
+            ${evidence.detection.bbox ? `
+              <div class="evidence-code" style="margin-top:var(--sp-sm);">
+                <div class="meta">Bounding Box</div>
+                <div style="font-family:var(--font-mono);font-size:13px;color:var(--ink);margin-top:4px;">
+                  x1: ${evidence.detection.bbox[0]}, y1: ${evidence.detection.bbox[1]},
+                  x2: ${evidence.detection.bbox[2]}, y2: ${evidence.detection.bbox[3]}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        ` : `
+          <div class="evidence-box" style="margin-bottom:var(--sp-md);text-align:center;color:var(--mute);padding:var(--sp-xl);">
+            No OCR detection linked to this finding
+          </div>
+        `}
+
+        ${evidence.status !== 'N/A' ? `
+          <div style="border-top:1px solid var(--hairline);padding-top:var(--sp-md);">
+            <h4 class="mono-eyebrow" style="margin-bottom:var(--sp-sm);">Officer Review</h4>
+            <div style="display:flex;gap:var(--sp-sm);">
+              <button class="btn-success" onclick="reviewFinding(${evidence.finding_id}, 'CONFIRMED', 'Verified by officer')">
+                Confirm Finding
+              </button>
+              <button class="btn-danger" onclick="reviewFinding(${evidence.finding_id}, 'OVERRIDDEN', 'Officer override — not a violation')">
+                Override
+              </button>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    } catch (e) {
+      document.getElementById("evidence-panel")!.innerHTML = '<div style="color:var(--error);font-size:14px;text-align:center;padding:var(--sp-3xl);">Error loading evidence</div>';
+    }
+  };
+
+  (window as any).reviewFinding = async (findingId: number, status: string, notes: string) => {
+    try {
+      await fetch(`${API}/findings/${findingId}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ officer_status: status, officer_notes: notes }),
+      });
+      (window as any).selectFinding(findingId);
+    } catch (e) {
+      alert("Failed to update finding");
+    }
+  };
+
+  loadFindings();
+</script>

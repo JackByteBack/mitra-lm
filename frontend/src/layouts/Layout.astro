@@ -1,0 +1,74 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = "AI-Assisted Legal Metrology Compliance & Inspection System" } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title} | MITRA-LM</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23171717'/><text x='16' y='22' text-anchor='middle' fill='white' font-size='18' font-weight='bold'>M</text></svg>" />
+  </head>
+  <body>
+    <!-- Navigation -->
+    <nav class="nav">
+      <div class="nav-inner">
+        <a href="/" class="nav-brand">
+          <div class="nav-brand-icon">M</div>
+          <div>
+            <div>MITRA-LM</div>
+            <div style="font-size:11px;font-weight:400;color:var(--mute);letter-spacing:0">MetroScan AI</div>
+          </div>
+        </a>
+        <div class="nav-links">
+          <a href="/" class="nav-link">Dashboard</a>
+          <a href="/inspections" class="nav-link">Inspections</a>
+          <span style="font-size:12px;color:var(--faint);background:var(--hairline-soft);padding:2px 8px;border-radius:var(--r-sm);">v1.0.0</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+      <slot />
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="footer-inner">
+        <div>
+          <div class="footer-brand">MITRA-LM</div>
+          <div style="color:var(--mute);font-size:13px;">AI-Assisted Legal Metrology Compliance</div>
+        </div>
+        <div class="footer-links">
+          <div class="footer-col">
+            <span class="mono-eyebrow" style="margin-bottom:4px;">System</span>
+            <a href="/">Dashboard</a>
+            <a href="/inspections">Inspections</a>
+          </div>
+          <div class="footer-col">
+            <span class="mono-eyebrow" style="margin-bottom:4px;">Rules Engine</span>
+            <span style="color:var(--mute);font-size:13px;">Ruleset v1.0</span>
+            <span style="color:var(--mute);font-size:13px;">10 MVP Rules</span>
+          </div>
+          <div class="footer-col">
+            <span class="mono-eyebrow" style="margin-bottom:4px;">Pipeline</span>
+            <span style="color:var(--mute);font-size:13px;">OCR → Extraction → Rules</span>
+            <span style="color:var(--mute);font-size:13px;">Evidence → Review</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <style is:global>
+      @import '../styles/global.css';
+    </style>
+  </body>
+</html>

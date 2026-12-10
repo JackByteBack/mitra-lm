@@ -1,0 +1,140 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="New Inspection">
+  <section class="section">
+    <div class="container" style="max-width:720px;">
+      <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-sm);">Step 1 of 2</span>
+      <h1 class="heading-lg" style="margin-bottom:var(--sp-xl);">New Inspection</h1>
+
+      <!-- Step 1: Create -->
+      <div id="step-create" class="card">
+        <h3 class="label-sm" style="margin-bottom:var(--sp-md);">Product Category</h3>
+        <select class="input" id="category-select" style="margin-bottom:var(--sp-lg);">
+          <option value="food">Food</option>
+          <option value="cosmetics">Cosmetics</option>
+          <option value="consumer_goods">Consumer Goods</option>
+          <option value="electronics">Electronics</option>
+          <option value="imported">Imported</option>
+        </select>
+        <button class="btn-primary" id="create-btn" style="width:100%;">Create Inspection</button>
+      </div>
+
+      <!-- Step 2: Upload -->
+      <div id="step-upload" class="card" style="display:none;">
+        <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-sm);">Step 2 of 2</span>
+        <p style="color:var(--mute);font-size:14px;margin-bottom:var(--sp-lg);">
+          Upload package images for inspection <span id="upload-inspection-id" style="color:var(--ink);font-weight:500;"></span>
+        </p>
+
+        <div class="grid-3" style="margin-bottom:var(--sp-lg);">
+          {(["front", "back", "side"] as const).map(view => (
+            <div class="upload-zone" id={`zone-${view}`}>
+              <input type="file" accept="image/*" data-view={view} class="file-input" />
+              <div class="upload-placeholder">
+                <div style="font-size:24px;color:var(--faint);margin-bottom:8px;">📷</div>
+                <div style="font-size:14px;font-weight:500;color:var(--body);text-transform:capitalize;">{view} View</div>
+                <div style="font-size:12px;color:var(--faint);margin-top:4px;">Drop or click to upload</div>
+              </div>
+              <div class="upload-preview" style="display:none;">
+                <img id={`preview-${view}`} style="width:100%;height:160px;object-fit:cover;border-radius:var(--r-sm);" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style="display:flex;gap:var(--sp-sm);">
+          <button class="btn-primary" id="upload-btn" style="flex:1;" disabled>
+            Upload & Analyze (<span id="file-count">0</span> images)
+          </button>
+          <button class="btn-secondary" id="back-btn">Back</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  const API = "http://localhost:8000/api/v1";
+  let inspectionId: number | null = null;
+  const files: Record<string, File> = {};
+
+  document.getElementById("create-btn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("create-btn") as HTMLButtonElement;
+    const category = (document.getElementById("category-select") as HTMLSelectElement).value;
+    btn.disabled = true;
+    btn.textContent = "Creating...";
+
+    try {
+      const res = await fetch(`${API}/inspections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category }),
+      });
+      const data = await res.json();
+      inspectionId = data.inspection_id;
+
+      document.getElementById("step-create")!.style.display = "none";
+      document.getElementById("step-upload")!.style.display = "block";
+      document.getElementById("upload-inspection-id")!.textContent = `#${inspectionId}`;
+    } catch (e) {
+      alert("Failed to create inspection");
+      btn.disabled = false;
+      btn.textContent = "Create Inspection";
+    }
+  });
+
+  document.querySelectorAll(".file-input").forEach(input => {
+    input.addEventListener("change", (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      const view = (e.target as HTMLInputElement).dataset.view;
+      if (!file || !view) return;
+
+      files[view] = file;
+      const zone = document.getElementById(`zone-${view}`)!;
+      const placeholder = zone.querySelector(".upload-placeholder") as HTMLElement;
+      const preview = zone.querySelector(".upload-preview") as HTMLElement;
+      const img = document.getElementById(`preview-${view}`) as HTMLImageElement;
+
+      placeholder.style.display = "none";
+      preview.style.display = "block";
+      img.src = URL.createObjectURL(file);
+
+      document.getElementById("file-count")!.textContent = String(Object.keys(files).length);
+      (document.getElementById("upload-btn") as HTMLButtonElement).disabled = false;
+    });
+  });
+
+  document.getElementById("back-btn")?.addEventListener("click", () => {
+    document.getElementById("step-create")!.style.display = "block";
+    document.getElementById("step-upload")!.style.display = "none";
+  });
+
+  document.getElementById("upload-btn")?.addEventListener("click", async () => {
+    if (!inspectionId) return;
+    const btn = document.getElementById("upload-btn") as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = "Uploading...";
+
+    try {
+      for (const [view, file] of Object.entries(files)) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("is_front", String(view === "front"));
+        formData.append("is_back", String(view === "back"));
+        formData.append("is_side", String(view === "side"));
+
+        await fetch(`${API}/inspections/${inspectionId}/images`, {
+          method: "POST",
+          body: formData,
+        });
+      }
+      window.location.href = `/inspections/${inspectionId}`;
+    } catch (e) {
+      alert("Upload failed");
+      btn.disabled = false;
+      btn.textContent = `Upload & Analyze (${Object.keys(files).length} images)`;
+    }
+  });
+</script>

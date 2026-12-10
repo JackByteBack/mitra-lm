@@ -1,0 +1,192 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Dashboard">
+  <!-- Hero with Mesh Gradient -->
+  <section class="hero">
+    <div class="hero-mesh"></div>
+    <div class="hero-content">
+      <span class="mono-eyebrow" style="margin-bottom:16px;display:block;">Legal Metrology Compliance</span>
+      <h1 class="display-xl hero-title">AI Detects. Rules Validate.<br/>Evidence Explains.</h1>
+      <p class="hero-subtitle">
+        Automated OCR extraction, deterministic rules validation, and evidence-backed inspection reports
+        for the Legal Metrology (Packaged Commodities) Rules, 2011.
+      </p>
+      <div class="hero-actions">
+        <a href="/inspections" class="btn-primary">New Inspection</a>
+        <button class="btn-secondary" id="view-inspections-btn">View Reports</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pipeline Section -->
+  <section class="section" style="background:var(--canvas-elevated);border-bottom:1px solid var(--hairline);">
+    <div class="container">
+      <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-md);">Processing Pipeline</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        {["Image Ingestion", "Quality Gate", "OCR + Localization", "Semantic Extraction", "Rules-as-Code", "Evidence Linking", "Human Review"].map((step, i) => (
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="card-sm" style="padding:8px 16px;font-size:14px;font-weight:500;color:var(--ink);">
+              {step}
+            </div>
+            {i < 6 && <span style="color:var(--faint);font-size:14px;">→</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats Section -->
+  <section class="section">
+    <div class="container">
+      <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-lg);">System Overview</span>
+      <div class="grid-4" id="stats-grid">
+        <div class="card">
+          <div style="color:var(--mute);font-size:14px;margin-bottom:4px;">Total Inspections</div>
+          <div style="font-size:32px;font-weight:600;color:var(--ink);" id="stat-total">—</div>
+        </div>
+        <div class="card">
+          <div style="color:var(--mute);font-size:14px;margin-bottom:4px;">Compliant</div>
+          <div style="font-size:32px;font-weight:600;color:#10b981;" id="stat-compliant">—</div>
+        </div>
+        <div class="card">
+          <div style="color:var(--mute);font-size:14px;margin-bottom:4px;">Manual Review</div>
+          <div style="font-size:32px;font-weight:600;color:var(--warning);" id="stat-review">—</div>
+        </div>
+        <div class="card">
+          <div style="color:var(--mute);font-size:14px;margin-bottom:4px;">Non-Compliance</div>
+          <div style="font-size:32px;font-weight:600;color:var(--error);" id="stat-violation">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Inspections -->
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-lg);">Recent Inspections</span>
+      <div class="card" id="inspections-list">
+        <div style="color:var(--mute);font-size:14px;" id="loading-text">Loading inspections...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MVP Rules Section -->
+  <section class="section" style="background:var(--canvas-elevated);border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);">
+    <div class="container">
+      <span class="mono-eyebrow" style="display:block;margin-bottom:var(--sp-md);">MVP Rules Engine</span>
+      <h2 class="heading-lg" style="margin-bottom:var(--sp-xl);">10 Deterministic Compliance Rules</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="label-sm" style="margin-bottom:var(--sp-sm);">High Severity</h3>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            {[
+              { id: "LM-001", name: "MRP Presence", desc: "MRP must exist with ₹ symbol" },
+              { id: "LM-002", name: "MRP Format", desc: "Must contain ₹ or Rs. and digits" },
+              { id: "LM-003", name: "Net Quantity", desc: "Must contain g, kg, ml, or L" },
+              { id: "LM-004", name: "Net Qty Value", desc: "Must be a positive number > 0" },
+              { id: "LM-005", name: "Manufacturer", desc: "Name and address must be present" },
+              { id: "LM-006", name: "Consumer Care", desc: "Phone, email, or website required" },
+            ].map(rule => (
+              <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hairline-soft);">
+                <span class="mono-eyebrow" style="color:var(--error);min-width:56px;">{rule.id}</span>
+                <div>
+                  <span style="font-size:14px;font-weight:500;">{rule.name}</span>
+                  <span style="font-size:13px;color:var(--mute);margin-left:6px;">{rule.desc}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="label-sm" style="margin-bottom:var(--sp-sm);">Medium / Low Severity</h3>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            {[
+              { id: "LM-007", name: "Date Marking", desc: "DD/MM/YYYY or MM/YY format", severity: "medium" },
+              { id: "LM-008", name: "Common Name", desc: "Product name must be visible", severity: "medium" },
+              { id: "LM-009", name: "Country of Origin", desc: "Required for imported goods", severity: "low" },
+              { id: "LM-010", name: "Retail Sale Price", desc: "If displayed separately", severity: "low" },
+            ].map(rule => (
+              <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hairline-soft);">
+                <span class="mono-eyebrow" style={`color:${rule.severity === 'medium' ? 'var(--warning)' : 'var(--mute)'};min-width:56px;`}>{rule.id}</span>
+                <div>
+                  <span style="font-size:14px;font-weight:500;">{rule.name}</span>
+                  <span style="font-size:13px;color:var(--mute);margin-left:6px;">{rule.desc}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style="margin-top:var(--sp-md);padding:var(--sp-sm);background:var(--canvas);border-radius:var(--r-sm);">
+            <div style="display:flex;gap:var(--sp-md);font-size:13px;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="dot dot-green"></div>
+                <span style="color:var(--body);">Compliant</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="dot dot-yellow"></div>
+                <span style="color:var(--body);">Manual Review</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="dot dot-red"></div>
+                <span style="color:var(--body);">Non-Compliance</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  const API = "http://localhost:8000/api/v1";
+
+  document.getElementById("view-inspections-btn")?.addEventListener("click", () => {
+    window.location.href = "/inspections";
+  });
+
+  async function loadDashboard() {
+    try {
+      const res = await fetch(`${API}/inspections`);
+      const inspections = await res.json();
+
+      const stats = {
+        total: inspections.length,
+        compliant: inspections.filter((i: any) => i.status === "COMPLIANT").length,
+        review: inspections.filter((i: any) => i.status === "MANUAL_REVIEW").length,
+        violations: inspections.filter((i: any) => i.status === "POTENTIAL_NON_COMPLIANCE").length,
+      };
+
+      document.getElementById("stat-total")!.textContent = String(stats.total);
+      document.getElementById("stat-compliant")!.textContent = String(stats.compliant);
+      document.getElementById("stat-review")!.textContent = String(stats.review);
+      document.getElementById("stat-violation")!.textContent = String(stats.violations);
+
+      const list = document.getElementById("inspections-list")!;
+      if (inspections.length === 0) {
+        list.innerHTML = '<div style="color:var(--mute);font-size:14px;padding:var(--sp-lg);">No inspections yet. Create one to get started.</div>';
+      } else {
+        list.innerHTML = inspections.slice(0, 5).map((i: any) => {
+          const statusClass = i.status === "COMPLIANT" ? "badge-compliant"
+            : i.status === "MANUAL_REVIEW" ? "badge-review"
+            : i.status === "POTENTIAL_NON_COMPLIANCE" ? "badge-violation"
+            : "badge-pending";
+          return `
+            <a href="/inspections/${i.inspection_id}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--hairline-soft);color:var(--ink);text-decoration:none;transition:background 0.15s;" onmouseover="this.style.background='var(--hairline-soft)'" onmouseout="this.style.background='transparent'">
+              <div>
+                <span style="font-weight:500;">Inspection #${i.inspection_id}</span>
+                <span style="color:var(--mute);font-size:13px;margin-left:12px;">${i.created_at || ''}</span>
+              </div>
+              <span class="badge ${statusClass}">${i.status.replace(/_/g, ' ')}</span>
+            </a>
+          `;
+        }).join("");
+      }
+    } catch (e) {
+      document.getElementById("loading-text")!.textContent = "Could not connect to API. Backend may be offline.";
+    }
+  }
+
+  loadDashboard();
+</script>
